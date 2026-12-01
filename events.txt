@@ -1,5 +1,5 @@
 Konser Musik Indie;75000;20
 Seminar AI Nasional;50000;5
-Workshop UI/UX Design;100000;12
+Workshop UI/UX Design;100000;11
 Turnamen E-Sport Kampus;25000;0
 Pameran Seni Rupa;30000;30
