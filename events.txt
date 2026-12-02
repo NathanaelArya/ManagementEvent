@@ -1,5 +1,8 @@
-Konser Musik Indie;75000;20
-Seminar AI Nasional;50000;5
-Workshop UI/UX Design;100000;11
-Turnamen E-Sport Kampus;25000;0
-Pameran Seni Rupa;30000;30
+E01;Konser Musik Indie;75000;50;10
+E02;Seminar AI Nasional;50000;60;5
+E03;Workshop UI/UX Design;100000;80;1
+E04;Turnamen E-Sport Kampus;25000;50;12
+E05;Pameran Seni Rupa;30000;30;10
+E06;Konser EXO 0T9 (langka);9000000;90;50
+E07;PAMERAN;10000;20;0
+E08;Terserah;10000;10;0
