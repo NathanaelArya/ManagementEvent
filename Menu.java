@@ -6,12 +6,15 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.util.Scanner;
 
-public class menu {
+// [PERBAIKAN] Nama class diawali huruf besar sesuai konvensi Java (file harus bernama Menu.java)
+public class Menu {
     // Konstanta untuk nama file database teks, kata sandi admin, dan batas maksimal kapasitas array
     private static final String EVENT_FILE = "events.txt";
     private static final String BOOKING_FILE = "bookings.txt";
     private static final String ADMIN_PASSWORD = "Nathan_Pemuja_Crypto";
     private static final int MAX_DATA = 100;
+    // [PERBAIKAN] Batas percobaan memasukkan kata sandi pengelola
+    private static final int MAX_PERCOBAAN_PASSWORD = 3;
 
     // Array 1D paralel untuk menyimpan data event di memori selama program berjalan
     // Indeks yang sama pada kelima array ini merepresentasikan satu kesatuan data event
@@ -24,6 +27,7 @@ public class menu {
 
     // Array 1D paralel untuk menyimpan riwayat transaksi pemesanan (booking) tiket
     static String[] pembeliArr = new String[MAX_DATA];
+    // [PERBAIKAN] Array ini sekarang menyimpan ID Event (bukan nama) agar booking terhubung ke event yang benar
     static String[] eventBookingArr = new String[MAX_DATA];
     static int[] jumlahTiketBookingArr = new int[MAX_DATA];
     static long[] totalBayarArr = new long[MAX_DATA];
@@ -43,10 +47,10 @@ public class menu {
             System.out.println("1. Display Event List\n2. Add New Event\n3. Delete Event\n4. Book Ticket\n5. View Booking Data\n6. Booking Statistics\n7. Check Event Availability\n0. Exit Program");
             System.out.print("Masukkan Pilihan: ");
 
-            // Validasi input menu: memastikan masukan berupa bilangan bulat (integer)
-            if (input.hasNextInt()) {
-                pilihan = input.nextInt();
-                input.nextLine(); // Membersihkan sisa karakter Enter (\n) di buffer Scanner
+            // [PERBAIKAN] Validasi input menu: baca satu baris penuh lalu parse, sehingga sisa
+            // karakter (cth: "3 abc") tidak tertinggal di buffer Scanner
+            try {
+                pilihan = Integer.parseInt(input.nextLine().trim());
 
                 // Validasi rentang menu antara 0 hingga 7
                 if (pilihan >= 0 && pilihan <= 7) {
@@ -86,9 +90,9 @@ public class menu {
                 } else {
                     System.out.println("Pilihan Diluar Kriteria (0-7).");
                 }
-            } else {
+            } catch (NumberFormatException e) {
                 System.out.println("Pilihan tidak valid! Masukkan angka.");
-                input.nextLine(); // Membuang input bukan angka agar tidak terjadi infinite loop
+                pilihan = -1; // Pastikan loop tetap berlanjut setelah input tidak valid
             }
         } while (pilihan != 0);
     }
@@ -97,6 +101,32 @@ public class menu {
     public static void stopper(Scanner input) {
         System.out.print("Tekan ENTER untuk kembali ke menu...");
         input.nextLine();
+    }
+
+    // [PERBAIKAN] Helper membaca bilangan bulat dengan aman: membaca satu baris penuh,
+    // mengulang pertanyaan sampai pengguna memasukkan angka yang valid
+    public static int bacaInt(Scanner input, String pesan) {
+        while (true) {
+            System.out.print(pesan);
+            try {
+                return Integer.parseInt(input.nextLine().trim());
+            } catch (NumberFormatException e) {
+                System.out.println("Input harus berupa angka!");
+            }
+        }
+    }
+
+    // [PERBAIKAN] Helper verifikasi kata sandi pengelola dengan batas maksimal percobaan
+    public static boolean verifikasiPassword(Scanner input) {
+        for (int percobaan = 1; percobaan <= MAX_PERCOBAAN_PASSWORD; percobaan++) {
+            System.out.print("Masukkan Kata Sandi Pengelola: ");
+            String password = input.nextLine();
+            if (ADMIN_PASSWORD.equals(password)) {
+                return true;
+            }
+            System.out.println("Gagal: Kata sandi pengelola salah! (" + percobaan + "/" + MAX_PERCOBAAN_PASSWORD + ")");
+        }
+        return false;
     }
 
     // =========================================================================
@@ -115,15 +145,21 @@ public class menu {
                 line = line.trim();
                 if (line.isEmpty()) continue; // Abaikan baris kosong
 
-                // Memecah baris berdasarkan pemisah ';' menjadi 5 kolom data
-                String[] parts = line.split(";");
-                if (parts.length == 5) {
-                    idEventArr[jumlahEvent] = parts[0].trim();
-                    namaEventArr[jumlahEvent] = parts[1].trim();
-                    hargaArr[jumlahEvent] = Integer.parseInt(parts[2].trim());
-                    totalKuotaArr[jumlahEvent] = Integer.parseInt(parts[3].trim());
-                    tiketTerjualArr[jumlahEvent] = Integer.parseInt(parts[4].trim());
-                    jumlahEvent++;
+                // [PERBAIKAN] try-catch dipindah ke dalam loop agar satu baris rusak
+                // hanya dilewati, tidak menggagalkan pembacaan baris sesudahnya
+                try {
+                    // Memecah baris berdasarkan pemisah ';' menjadi 5 kolom data
+                    String[] parts = line.split(";");
+                    if (parts.length == 5) {
+                        idEventArr[jumlahEvent] = parts[0].trim();
+                        namaEventArr[jumlahEvent] = parts[1].trim();
+                        hargaArr[jumlahEvent] = Integer.parseInt(parts[2].trim());
+                        totalKuotaArr[jumlahEvent] = Integer.parseInt(parts[3].trim());
+                        tiketTerjualArr[jumlahEvent] = Integer.parseInt(parts[4].trim());
+                        jumlahEvent++;
+                    }
+                } catch (NumberFormatException e) {
+                    System.out.println("Baris rusak di events.txt dilewati: " + line);
                 }
             }
         } catch (Exception e) {
@@ -155,14 +191,19 @@ public class menu {
                 line = line.trim();
                 if (line.isEmpty()) continue;
 
-                // Memecah baris berdasarkan ';' (Pembeli;Event;JumlahTiket;TotalBayar)
-                String[] parts = line.split(";");
-                if (parts.length >= 4) {
-                    pembeliArr[jumlahBooking] = parts[0].trim();
-                    eventBookingArr[jumlahBooking] = parts[1].trim();
-                    jumlahTiketBookingArr[jumlahBooking] = Integer.parseInt(parts[2].trim());
-                    totalBayarArr[jumlahBooking] = Long.parseLong(parts[3].trim());
-                    jumlahBooking++;
+                // [PERBAIKAN] try-catch dipindah ke dalam loop agar baris rusak hanya dilewati
+                try {
+                    // Memecah baris berdasarkan ';' (Pembeli;IDEvent;JumlahTiket;TotalBayar)
+                    String[] parts = line.split(";");
+                    if (parts.length >= 4) {
+                        pembeliArr[jumlahBooking] = parts[0].trim();
+                        eventBookingArr[jumlahBooking] = parts[1].trim();
+                        jumlahTiketBookingArr[jumlahBooking] = Integer.parseInt(parts[2].trim());
+                        totalBayarArr[jumlahBooking] = Long.parseLong(parts[3].trim());
+                        jumlahBooking++;
+                    }
+                } catch (NumberFormatException e) {
+                    System.out.println("Baris rusak di bookings.txt dilewati: " + line);
                 }
             }
         } catch (Exception e) {
@@ -203,9 +244,10 @@ public class menu {
         System.out.println("-".repeat(58));
 
         // Menampilkan setiap baris data dari Array 1D menggunakan perulangan for
+        // [PERBAIKAN] %-23.23s memotong nama yang terlalu panjang agar kolom tabel tidak bergeser
         for (int i = 0; i < jumlahEvent; i++) {
             int sisa = hitungSisaKuota(totalKuotaArr[i], tiketTerjualArr[i]);
-            System.out.printf("%-3d %-4s %-23s Rp %-7d %-6d %-5d%n",
+            System.out.printf("%-3d %-4s %-23.23s Rp %-7d %-6d %-5d%n",
                     (i + 1), idEventArr[i], namaEventArr[i], hargaArr[i], totalKuotaArr[i], sisa);
         }
         System.out.println("=".repeat(58));
@@ -225,49 +267,37 @@ public class menu {
             System.out.print("Masukkan ID Event (cth: E06): ");
             String idEvent = input.nextLine().trim().toUpperCase();
 
+            if (!isFormatIdValid(idEvent)) {
+                System.out.println("Gagal: Format ID harus huruf 'E' diikuti 2 angka (contoh: E06)!");
+            }
             // Validasi agar tidak ada ID Event yang duplikat
-            if (cariIndeksById(idEvent) != -1) {
+            else if (cariIndeksById(idEvent) != -1) {
                 System.out.println("Gagal: ID Event '" + idEvent + "' sudah ada!");
             } else {
                 System.out.print("Masukkan Nama Event : ");
                 // Mengganti karakter ';' menjadi '-' agar tidak merusak format pemisah di file .txt
                 String namaEvent = input.nextLine().trim().replace(";", "-");
 
-                System.out.print("Masukkan Harga Tiket: ");
-                if (!input.hasNextInt()) {
-                    System.out.println("Gagal: Harga tiket harus berupa angka.");
-                    input.nextLine();
+                // [PERBAIKAN] Harga & kuota dibaca lewat bacaInt (nextLine + parseInt) agar buffer tidak berantakan
+                int harga = bacaInt(input, "Masukkan Harga Tiket: ");
+                int kuota = bacaInt(input, "Masukkan Total Kuota: ");
+
+                // Autentikasi kata sandi pengelola
+                if (!verifikasiPassword(input)) {
+                    System.out.println("Gagal: Penambahan event dibatalkan.");
+                } else if (idEvent.isEmpty() || namaEvent.isEmpty() || harga < 0 || kuota <= 0) {
+                    System.out.println("Gagal: Data tidak valid.");
                 } else {
-                    int harga = input.nextInt();
-                    System.out.print("Masukkan Total Kuota: ");
-                    if (!input.hasNextInt()) {
-                        System.out.println("Gagal: Kuota tiket harus berupa angka.");
-                        input.nextLine();
-                    } else {
-                        int kuota = input.nextInt();
-                        input.nextLine(); // Membersihkan buffer Enter
+                    // Menyimpan data baru ke indeks kosong berikutnya pada Array 1D paralel
+                    idEventArr[jumlahEvent] = idEvent;
+                    namaEventArr[jumlahEvent] = namaEvent;
+                    hargaArr[jumlahEvent] = harga;
+                    totalKuotaArr[jumlahEvent] = kuota;
+                    tiketTerjualArr[jumlahEvent] = 0;
+                    jumlahEvent++;
 
-                        // Autentikasi kata sandi pengelola
-                        System.out.print("Masukkan Kata Sandi Pengelola: ");
-                        String password = input.nextLine();
-
-                        if (!ADMIN_PASSWORD.equals(password)) {
-                            System.out.println("Gagal: Kata sandi pengelola salah!");
-                        } else if (idEvent.isEmpty() || namaEvent.isEmpty() || harga < 0 || kuota <= 0) {
-                            System.out.println("Gagal: Data tidak valid.");
-                        } else {
-                            // Menyimpan data baru ke indeks kosong berikutnya pada Array 1D paralel
-                            idEventArr[jumlahEvent] = idEvent;
-                            namaEventArr[jumlahEvent] = namaEvent;
-                            hargaArr[jumlahEvent] = harga;
-                            totalKuotaArr[jumlahEvent] = kuota;
-                            tiketTerjualArr[jumlahEvent] = 0;
-                            jumlahEvent++;
-
-                            simpanArrayEventKeFile(); // Langsung sinkronkan perubahan ke events.txt
-                            System.out.println("Berhasil tambah event: [" + idEvent + "] " + namaEvent);
-                        }
-                    }
+                    simpanArrayEventKeFile(); // Langsung sinkronkan perubahan ke events.txt
+                    System.out.println("Berhasil tambah event: [" + idEvent + "] " + namaEvent);
                 }
             }
 
@@ -278,17 +308,18 @@ public class menu {
 
     // Menu 3: Menghapus data event dari Array 1D berdasarkan nomor urut
     public static void deleteEvent(Scanner input) {
+        do {
+            prosesDeleteEvent(input);
+        } while (tanyaUlang(input, "Menghapus event"));
+    }
+
+    public static void prosesDeleteEvent(Scanner input) {
+
         displayEventList();
         if (jumlahEvent == 0) return;
 
-        System.out.print("Masukkan nomor event yang ingin dihapus (0 untuk batal): ");
-        if (!input.hasNextInt()) {
-            System.out.println("Gagal: Input harus berupa angka.");
-            input.nextLine();
-            return;
-        }
-        int nomorPilihan = input.nextInt();
-        input.nextLine();
+        // [PERBAIKAN] Input nomor dibaca lewat bacaInt
+        int nomorPilihan = bacaInt(input, "Masukkan nomor event yang ingin dihapus (0 untuk batal): ");
 
         if (nomorPilihan == 0) {
             System.out.println("Penghapusan event dibatalkan.");
@@ -299,15 +330,30 @@ public class menu {
             return;
         }
 
+        int idxHapus = nomorPilihan - 1;
+
+        // [PERBAIKAN] Peringatkan jika event yang dihapus sudah memiliki riwayat booking
+        int jumlahBookingTerkait = 0;
+        for (int i = 0; i < jumlahBooking; i++) {
+            if (eventBookingArr[i].equalsIgnoreCase(idEventArr[idxHapus])) {
+                jumlahBookingTerkait++;
+            }
+        }
+        if (jumlahBookingTerkait > 0) {
+            System.out.println("PERINGATAN: Event ini memiliki " + jumlahBookingTerkait + " data booking. Riwayat booking tetap tersimpan.");
+            System.out.print("Tetap hapus event ini? (y/n): ");
+            if (!input.nextLine().trim().equalsIgnoreCase("y")) {
+                System.out.println("Penghapusan event dibatalkan.");
+                return;
+            }
+        }
+
         // Verifikasi kata sandi sebelum menghapus data
-        System.out.print("Masukkan Kata Sandi Pengelola: ");
-        String password = input.nextLine();
-        if (!ADMIN_PASSWORD.equals(password)) {
-            System.out.println("Gagal: Kata sandi pengelola salah!");
+        if (!verifikasiPassword(input)) {
+            System.out.println("Gagal: Penghapusan event dibatalkan.");
             return;
         }
 
-        int idxHapus = nomorPilihan - 1;
         String namaDihapus = namaEventArr[idxHapus];
 
         // Menggeser elemen array setelah indeks yang dihapus ke kiri untuk menutup celah kosong
@@ -326,17 +372,17 @@ public class menu {
 
     // Menu 4: Memproses pemesanan tiket, mengurangi sisa kuota, dan mencatat transaksi
     public static void bookTicket(Scanner input) {
+        do {
+            prosesBookTicket(input);
+        } while (tanyaUlang(input, "Melakukan booking"));
+    }
+
+    public static void prosesBookTicket(Scanner input) {
         displayEventList();
         if (jumlahEvent == 0) return;
 
-        System.out.print("Masukkan Nomor Event (0 untuk batal): ");
-        if (!input.hasNextInt()) {
-            System.out.println("Booking gagal: Nomor event harus berupa angka.");
-            input.nextLine();
-            return;
-        }
-        int nomorEvent = input.nextInt();
-        input.nextLine();
+        // [PERBAIKAN] Input nomor dibaca lewat bacaInt
+        int nomorEvent = bacaInt(input, "Masukkan Nomor Event (0 untuk batal): ");
 
         if (nomorEvent == 0) {
             System.out.println("Booking dibatalkan.");
@@ -363,14 +409,7 @@ public class menu {
             return;
         }
 
-        System.out.print("Masukkan Jumlah Tiket (Maks. " + sisaKuota + "): ");
-        if (!input.hasNextInt()) {
-            System.out.println("Booking gagal: Jumlah tiket harus berupa angka.");
-            input.nextLine();
-            return;
-        }
-        int jumlahTiket = input.nextInt();
-        input.nextLine();
+        int jumlahTiket = bacaInt(input, "Masukkan Jumlah Tiket (Maks. " + sisaKuota + "): ");
 
         // Validasi jumlah tiket tidak melebihi sisa kuota yang tersedia
         if (jumlahTiket <= 0 || jumlahTiket > sisaKuota) {
@@ -378,18 +417,25 @@ public class menu {
             return;
         }
 
-        // Memperbarui jumlah tiket terjual pada Array 1D event dan menghitung total harga
-        tiketTerjualArr[idx] += jumlahTiket;
+        // Semua validasi (termasuk kapasitas booking) diselesaikan SEBELUM data diubah
+        if (jumlahBooking >= MAX_DATA) {
+            System.out.println("Booking gagal: Kapasitas data booking penuh!");
+            return;
+        }
+
+        // Menghitung total harga
         long totalBayar = (long) hargaArr[idx] * jumlahTiket;
 
         // Menambahkan catatan transaksi baru ke Array 1D booking
-        if (jumlahBooking < MAX_DATA) {
-            pembeliArr[jumlahBooking] = namaPembeli;
-            eventBookingArr[jumlahBooking] = namaEventArr[idx];
-            jumlahTiketBookingArr[jumlahBooking] = jumlahTiket;
-            totalBayarArr[jumlahBooking] = totalBayar;
-            jumlahBooking++;
-        }
+        // [PERBAIKAN] Disimpan ID Event (bukan nama); pengecekan "if (jumlahBooking < MAX_DATA)" yang mubazir dihapus
+        pembeliArr[jumlahBooking] = namaPembeli;
+        eventBookingArr[jumlahBooking] = idEventArr[idx];
+        jumlahTiketBookingArr[jumlahBooking] = jumlahTiket;
+        totalBayarArr[jumlahBooking] = totalBayar;
+        jumlahBooking++;
+
+        // Memperbarui jumlah tiket terjual pada Array 1D event (dilakukan setelah booking tercatat)
+        tiketTerjualArr[idx] += jumlahTiket;
 
         // Menyimpan perubahan kedua array ke masing-masing file .txt
         simpanArrayEventKeFile();
@@ -397,6 +443,7 @@ public class menu {
 
         System.out.println("Booking Berhasil! Total Bayar: Rp " + totalBayar);
     }
+
 
     // Menu 5: Menampilkan seluruh riwayat pemesanan tiket dari Array 1D booking
     public static void viewBookingData() {
@@ -413,9 +460,11 @@ public class menu {
         System.out.printf("%-3s %-15s %-23s %-6s %-12s%n", "No", "Pembeli", "Event", "Tiket", "Total Bayar");
         System.out.println("-".repeat(64));
 
+        // [PERBAIKAN] Nama event dicari dari ID yang tersimpan; teks dipotong agar tabel rapi
         for (int i = 0; i < jumlahBooking; i++) {
-            System.out.printf("%-3d %-15s %-23s %-6d Rp %-9d%n",
-                    (i + 1), pembeliArr[i], eventBookingArr[i], jumlahTiketBookingArr[i], totalBayarArr[i]);
+            System.out.printf("%-3d %-15.15s %-23.23s %-6d Rp %-9d%n",
+                    (i + 1), pembeliArr[i], cariNamaEventUntukBooking(eventBookingArr[i]),
+                    jumlahTiketBookingArr[i], totalBayarArr[i]);
         }
         System.out.println("=".repeat(64));
     }
@@ -459,7 +508,7 @@ public class menu {
             totalSemuaTiket += tiketTerjualArr[idx];
             totalPendapatan += pendapatanEvent;
 
-            System.out.printf("%d. %-24s : %3d tiket (Rp %d)%n",
+            System.out.printf("%d. %-24.24s : %3d tiket (Rp %d)%n",
                     (i + 1), namaEventArr[idx], tiketTerjualArr[idx], pendapatanEvent);
         }
 
@@ -471,6 +520,12 @@ public class menu {
 
     // Menu 7: Mencari event berdasarkan kata kunci dan menampilkan status ketersediaan tiket
     public static void checkEventAvailability(Scanner input) {
+        do {
+            prosesCheckEventAvailability(input);
+        } while (tanyaUlang(input, "Mengecek ketersediaan event"));
+    }
+
+    public static void prosesCheckEventAvailability(Scanner input) {
         System.out.println("\n" + "=".repeat(62));
         System.out.println("                CEK KETERSEDIAAN TIKET EVENT");
         System.out.println("=".repeat(62));
@@ -496,7 +551,7 @@ public class menu {
                 int sisaKuota = hitungSisaKuota(totalKuotaArr[i], tiketTerjualArr[i]);
                 String status = tentukanStatusKuota(sisaKuota);
 
-                System.out.printf("%-3d %-4s %-24s %-11d %-12s%n",
+                System.out.printf("%-3d %-4s %-24.24s %-11d %-12s%n",
                         nomor++, idEventArr[i], namaEventArr[i], sisaKuota, status);
                 adaData = true;
             }
@@ -536,5 +591,31 @@ public class menu {
             }
         }
         return -1;
+    }
+
+    public static boolean tanyaUlang(Scanner input, String pesan) {
+        System.out.print("\n" + pesan + " lagi? (y/n): ");
+        String jawaban = input.nextLine().trim();
+
+        return jawaban.equalsIgnoreCase("y");
+    }
+
+    // [PERBAIKAN] Mengubah ID Event pada data booking menjadi nama event untuk ditampilkan.
+    // Jika event sudah dihapus (atau data lama masih berupa nama), tampilkan nilai aslinya dengan keterangan
+    public static String cariNamaEventUntukBooking(String idEvent) {
+        int idx = cariIndeksById(idEvent);
+        if (idx != -1) {
+            return namaEventArr[idx];
+        }
+        return idEvent + " (dihapus)";
+    }
+
+    // Mengecek apakah format ID valid: panjang 3 karakter, diawali 'E', diikuti 2 angka (cth: E06)
+    public static boolean isFormatIdValid(String id) {
+        if (id.length() != 3 || id.charAt(0) != 'E') {
+            return false;
+        }
+        // Cek apakah karakter ke-2 dan ke-3 adalah angka (0-9)
+        return Character.isDigit(id.charAt(1)) && Character.isDigit(id.charAt(2));
     }
 }
